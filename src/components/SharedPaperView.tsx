@@ -10,12 +10,12 @@ import { STORAGE_BLOCKED, loadPrefs, savePrefs } from "@/lib/storage";
 import { Edition, EditionSkeleton } from "./Edition";
 import { ShareButton } from "./ShareButton";
 import { useEditionSources } from "./useEditionSources";
-import { Button, Eyebrow, buttonClass } from "./ui";
+import { Button, Eyebrow, LoadError, buttonClass } from "./ui";
 
 /** A paper someone shared by link: built live from current headlines, nothing saved until you keep it. */
 export function SharedPaperView({ paper }: { paper: SharedPaper }) {
   const router = useRouter();
-  const { sources, error } = useEditionSources(paper.topics);
+  const { sources, error, retry } = useEditionSources(paper.topics);
   const ready = sources !== null && paper.topics.every((t) => sources.topics.has(t));
   const sections = useMemo(() => (ready ? buildSections(sources, paper.topics, paper.frequency) : []), [ready, sources, paper]);
   const freq = frequencyInfo(paper.frequency).label.toLowerCase();
@@ -37,7 +37,7 @@ export function SharedPaperView({ paper }: { paper: SharedPaper }) {
     <div className="mx-auto grid max-w-6xl gap-8 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_280px] print:block print:max-w-none print:p-0">
       <div>
         {error ? (
-          <p className="py-24 text-center text-danger">{error}</p>
+          <LoadError message={error} onRetry={retry} />
         ) : ready ? (
           <div className="unfold">
             <Edition sections={sections} frequency={paper.frequency} date={new Date()} asOf={sources.generatedAt} badge="Shared paper" />

@@ -56,3 +56,15 @@ export function chipClass(on: boolean) {
 /** Input written on the page: just a baseline rule, which turns red while typing. */
 export const inputClass =
   "min-w-0 flex-1 border-0 border-b-2 border-ink bg-transparent px-1 py-2 font-serif text-lg outline-none placeholder:text-muted/70 focus:border-accent";
+
+/** The failed-request state: what went wrong, and a way to try again. */
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="py-24 text-center">
+      <p className="text-danger">{message}</p>
+      <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
+        Try again
+      </Button>
+    </div>
+  );
+}

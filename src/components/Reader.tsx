@@ -9,7 +9,7 @@ import { clearAll, loadEditions, loadPrefs, saveEdition, type Prefs, type Stored
 import { Edition, EditionSkeleton } from "./Edition";
 import { ShareButton } from "./ShareButton";
 import { useEditionSources } from "./useEditionSources";
-import { Button, Eyebrow, buttonClass } from "./ui";
+import { Button, Eyebrow, LoadError, buttonClass } from "./ui";
 
 const sameTopics = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
@@ -28,7 +28,7 @@ type State =
 
 export function Reader() {
   const [prefs, setPrefs] = useState<Prefs | null | undefined>(undefined);
-  const { sources: data, error } = useEditionSources(prefs?.topics ?? null);
+  const { sources: data, error, retry } = useEditionSources(prefs?.topics ?? null);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [viewing, setViewing] = useState<string | null>(null);
   const [reminderSaved, setReminderSaved] = useState(false);
@@ -90,9 +90,10 @@ export function Reader() {
 
   if (state.kind === "loading" && error) {
     return (
-      <p className="py-24 text-center text-danger">
-        {typeof navigator !== "undefined" && !navigator.onLine ? "You're offline, and this edition hasn't been printed on this device yet." : error}
-      </p>
+      <LoadError
+        message={typeof navigator !== "undefined" && !navigator.onLine ? "You're offline, and this edition hasn't been printed on this device yet." : error}
+        onRetry={retry}
+      />
     );
   }
   if (state.kind === "loading") {

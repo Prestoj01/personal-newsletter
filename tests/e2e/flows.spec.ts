@@ -196,3 +196,16 @@ test("explains the problem when the browser won't save the paper", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "Printing your edition" })).not.toBeAttached();
   await expect(page).not.toHaveURL(/\/read\//);
 });
+
+test("a failed headline download can be retried", async ({ page }) => {
+  await seedPaper(page, ["NFL"]);
+  let fail = true;
+  await page.route("**/data/topics/*.json", (route) => (fail ? route.fulfill({ status: 503, body: "" }) : route.fallback()));
+  await page.goto("/read/");
+  const alert = page.getByRole("alert").filter({ hasText: "HTTP 503" });
+  await expect(alert).toBeVisible();
+
+  fail = false;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(mainEdition(page).getByText("No. 1")).toBeVisible();
+});
