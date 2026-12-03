@@ -20,6 +20,7 @@ export interface Place {
 const PLACE_KEY = "extra-extra:weather-place";
 const CACHE_KEY = "extra-extra:weather";
 const CACHE_MS = 30 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 10_000;
 
 export type Sky = "sun" | "moon" | "partly" | "cloud" | "fog" | "rain" | "snow" | "storm";
 
@@ -65,8 +66,12 @@ export function savedPlace(): Place | null {
 }
 
 export function forgetPlace() {
-  localStorage.removeItem(PLACE_KEY);
-  localStorage.removeItem(CACHE_KEY);
+  try {
+    localStorage.removeItem(PLACE_KEY);
+    localStorage.removeItem(CACHE_KEY);
+  } catch {
+    /* storage unavailable: nothing saved to forget */
+  }
 }
 
 /** Ask the browser for a location (only ever called from a click). Rounded to ~1 km. */
@@ -76,7 +81,11 @@ export function locate(): Promise<Place> {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const place = { lat: Math.round(pos.coords.latitude * 100) / 100, lon: Math.round(pos.coords.longitude * 100) / 100 };
-        localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+        try {
+          localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+        } catch {
+          /* can't remember it: still show today's weather */
+        }
         resolve(place);
       },
       reject,
@@ -92,18 +101,24 @@ export async function getWeather(place: Place, unit: "F" | "C"): Promise<Weather
   } catch {
     /* ignore a corrupt cache */
   }
-  const res = await fetch(weatherUrl(place, unit));
+  const res = await fetch(weatherUrl(place, unit), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Weather HTTP ${res.status}`);
   const d = await res.json();
   const w: Weather = {
-    temp: Math.round(d.current.temperature_2m),
-    high: Math.round(d.daily.temperature_2m_max[0]),
-    low: Math.round(d.daily.temperature_2m_min[0]),
-    code: d.current.weather_code,
-    isDay: d.current.is_day === 1,
+    temp: Math.round(d?.current?.temperature_2m),
+    high: Math.round(d?.daily?.temperature_2m_max?.[0]),
+    low: Math.round(d?.daily?.temperature_2m_min?.[0]),
+    code: d?.current?.weather_code,
+    isDay: d?.current?.is_day === 1,
     unit,
     fetchedAt: Date.now(),
   };
-  localStorage.setItem(CACHE_KEY, JSON.stringify(w));
+  // Never print "NaN°" in the ear: an unexpected response is treated as a failed one.
+  if (![w.temp, w.high, w.low, w.code].every(Number.isFinite)) throw new Error("Unexpected weather response");
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(w));
+  } catch {
+    /* no cache this time */
+  }
   return w;
 }
