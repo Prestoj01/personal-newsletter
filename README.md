@@ -73,6 +73,7 @@ Browsers can't call Google News directly because it doesn't allow cross-origin r
   - If a feed fails during a refresh, the workflow reuses the copy that's currently live.
   - If too many feeds fail, the workflow refuses to publish.
   - GitHub pauses scheduled workflows after 60 days of repo inactivity, so the workflow makes an empty commit when needed to keep the schedule running.
+  - In the browser, stalled downloads time out, every failed load has a **Try again** button, and the app keeps working (without saving) if the browser blocks or fills up its storage.
 
 ## Design
 
@@ -111,9 +112,9 @@ Run `npm run fetch-news` any time to refresh the local headlines.
 ## Tests
 
 ```bash
-npm test                                  # 31 unit tests (Vitest)
+npm test                                  # 40 unit tests (Vitest)
 npm run fixtures && npm run build         # build against deterministic sample headlines
-npm run test:e2e                          # 36 browser tests (Playwright, desktop + phone)
+npm run test:e2e                          # 44 browser tests (Playwright, desktop + phone)
 ```
 
 - **Unit tests** cover the logic that's easy to get subtly wrong: edition numbering (including month-end clamping), look-back cutoffs and cross-topic de-duplication, free-text matching priority, share-link encoding, topic aliases, the clippings store, the ticker mix, and weather codes, units and coordinate rounding.

@@ -22,4 +22,3 @@ Ideas for later:
 - `PreviewPanel` keeps showing an old error while new topics load. Clearing the error when the topic list changes would help.
 - The service worker's `cacheFirst` has no offline fallback when an uncached `/brand/` or static asset fails.
 - `scripts/fetch-news.ts` could log a per-run summary of failed feeds in the Actions job summary.
-- The e2e suite expects Chromium from `npx playwright install`. A note in the README for running it against a system Chrome (the default when not in CI) already exists; keep it current when Playwright is bumped.
