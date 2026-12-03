@@ -16,7 +16,12 @@ let cache: { raw: string | null; list: Clipping[] } = { raw: null, list: EMPTY }
 /** Snapshot for useSyncExternalStore: re-parsed only when the stored value changes. */
 export function getClippings(): Clipping[] {
   if (typeof window === "undefined") return EMPTY;
-  const raw = localStorage.getItem(KEY);
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    /* storage blocked: no clippings */
+  }
   if (raw !== cache.raw) {
     let list: Clipping[] = EMPTY;
     try {
@@ -42,22 +47,26 @@ export function subscribeClippings(onChange: () => void) {
   };
 }
 
-function write(list: Clipping[]) {
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+/** Returns false if the browser refused the write (storage full or blocked). */
+function write(list: Clipping[]): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+  } catch {
+    return false;
+  }
   window.dispatchEvent(new Event(EVENT));
+  return true;
 }
 
 export const isClipped = (list: Clipping[], url: string) => list.some((c) => c.url === url);
 
-/** Clip or unclip a story. Returns true if it is now clipped. */
+/** Clip or unclip a story. Returns true if it is now clipped (false if it couldn't be saved). */
 export function toggleClipping(article: Article, topic: string): boolean {
   const list = getClippings();
   if (isClipped(list, article.url)) {
-    write(list.filter((c) => c.url !== article.url));
-    return false;
+    return !write(list.filter((c) => c.url !== article.url));
   }
-  write([{ ...article, topic, clippedAt: new Date().toISOString() }, ...list]);
-  return true;
+  return write([{ ...article, topic, clippedAt: new Date().toISOString() }, ...list]);
 }
 
 export function removeClipping(url: string) {

@@ -42,4 +42,17 @@ describe("clippings store", () => {
     localStorage.setItem("extra-extra:clippings", "{not json");
     expect(getClippings()).toEqual([]);
   });
+
+  it("doesn't throw or claim a clip when storage is blocked", () => {
+    const refuse = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+    try {
+      expect(getClippings()).toEqual([]);
+      expect(toggleClipping(article(5), "NBA")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
