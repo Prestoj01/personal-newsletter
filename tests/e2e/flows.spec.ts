@@ -209,3 +209,18 @@ test("a failed headline download can be retried", async ({ page }) => {
   await alert.getByRole("button", { name: "Try again" }).click();
   await expect(mainEdition(page).getByText("No. 1")).toBeVisible();
 });
+
+test("the night edition toggle still works when storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "day");
+  await page.getByRole("button", { name: /night edition/i }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+  expect(errors).toEqual([]);
+});

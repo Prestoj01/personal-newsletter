@@ -15,6 +15,23 @@ function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;
 }
 
+/** The reader's own pick, if storage lets us read it. */
+function savedTheme(): string | null {
+  try {
+    return localStorage.getItem(THEME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveTheme(theme: Theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    /* can't remember the pick: still switch for this visit */
+  }
+}
+
 /** Day / night edition switch. The new edition wipes across in a circle from the button. */
 export function ThemeToggle({ compact = false, tabIndex }: { compact?: boolean; tabIndex?: number }) {
   const theme = useSyncExternalStore(subscribe, current, () => "day" as Theme);
@@ -24,14 +41,14 @@ export function ThemeToggle({ compact = false, tabIndex }: { compact?: boolean; 
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {
-      if (!localStorage.getItem(THEME_KEY)) apply(media.matches ? "night" : "day");
+      if (!savedTheme()) apply(media.matches ? "night" : "day");
     };
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, []);
 
   function toggle(e: React.MouseEvent<HTMLButtonElement>) {
-    localStorage.setItem(THEME_KEY, next);
+    saveTheme(next);
     const root = document.documentElement;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || !document.startViewTransition) return apply(next);
