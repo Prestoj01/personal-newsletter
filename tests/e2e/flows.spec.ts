@@ -224,3 +224,17 @@ test("the night edition toggle still works when storage is blocked", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   expect(errors).toEqual([]);
 });
+
+test("the live preview can retry after headlines fail to load", async ({ page }) => {
+  let fail = true;
+  await page.route("**/data/topics/*.json", (route) => (fail ? route.fulfill({ status: 503, body: "" }) : route.fallback()));
+  await page.goto("/");
+  const preview = page.locator("[data-fly-target]");
+  const alert = preview.getByRole("alert").filter({ hasText: "Couldn't load headlines" });
+  await expect(alert).toBeVisible();
+
+  fail = false;
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(alert).not.toBeAttached();
+  await expect(preview.locator("article").first()).toBeVisible();
+});

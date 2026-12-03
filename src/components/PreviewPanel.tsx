@@ -5,6 +5,7 @@ import { buildSections } from "@/lib/edition";
 import type { Frequency } from "@/lib/frequency";
 import { Edition, EditionSkeleton } from "./Edition";
 import { useEditionSources } from "./useEditionSources";
+import { Button } from "./ui";
 
 /** Shown before anyone picks a topic, so visitors see a real edition instead of an empty box. */
 const EXAMPLE_TOPICS = ["Artificial Intelligence", "NBA", "Cooking", "Space Exploration"];
@@ -12,7 +13,7 @@ const EXAMPLE_TOPICS = ["Artificial Intelligence", "NBA", "Cooking", "Space Expl
 export function PreviewPanel({ topics: picked, frequency }: { topics: string[]; frequency: Frequency }) {
   const isExample = picked.length === 0;
   const topics = isExample ? EXAMPLE_TOPICS : picked;
-  const { sources, error } = useEditionSources(topics);
+  const { sources, error, retry } = useEditionSources(topics);
   // Only render once the loaded headlines cover every selected topic (avoids flashing empty sections).
   const ready = sources !== null && topics.every((t) => sources.topics.has(t));
   const sections = useMemo(() => (ready ? buildSections(sources, topics, frequency) : []), [ready, sources, topics, frequency]);
@@ -36,8 +37,12 @@ export function PreviewPanel({ topics: picked, frequency }: { topics: string[]; 
       </div>
       <div className="h-[600px] min-h-0 overflow-y-auto bg-paper p-3 lg:h-auto lg:flex-1">
         {error ? (
-          <Empty title="Couldn't load headlines" body={error} />
-) : !ready ? (
+          <Empty title="Couldn't load headlines" body={error}>
+            <Button variant="secondary" size="sm" onClick={retry} className="mt-4">
+              Try again
+            </Button>
+          </Empty>
+        ) : !ready ? (
           stale ? (
             <div className="opacity-50 transition-opacity">
               <Edition sections={stale} frequency={frequency} date={new Date()} asOf={sources!.generatedAt} inset />
@@ -55,11 +60,12 @@ export function PreviewPanel({ topics: picked, frequency }: { topics: string[]; 
   );
 }
 
-function Empty({ title, body }: { title: string; body?: string }) {
+function Empty({ title, body, children }: { title: string; body?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center px-10 text-center text-muted">
+    <div role="alert" className="flex h-full flex-col items-center justify-center px-10 text-center text-muted">
       <p className="font-serif text-2xl text-ink">{title}</p>
       {body && <p className="mt-2 text-sm">{body}</p>}
+      {children}
     </div>
   );
 }
