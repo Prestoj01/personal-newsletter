@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { buildSections } from "@/lib/edition";
 import { frequencyInfo, toDateKey } from "@/lib/frequency";
 import { encodeShare, type SharedPaper } from "@/lib/share";
-import { loadPrefs, savePrefs } from "@/lib/storage";
+import { STORAGE_BLOCKED, loadPrefs, savePrefs } from "@/lib/storage";
 import { Edition, EditionSkeleton } from "./Edition";
 import { ShareButton } from "./ShareButton";
 import { useEditionSources } from "./useEditionSources";
@@ -23,11 +23,12 @@ export function SharedPaperView({ paper }: { paper: SharedPaper }) {
   function keep() {
     const mine = loadPrefs();
     if (mine && !confirm(`Replace your current paper (${mine.topics.length} beats) with this one?`)) return;
-    savePrefs({
+    const saved = savePrefs({
       topics: paper.topics,
       frequency: paper.frequency,
       startedAt: toDateKey(new Date()),
     });
+    if (!saved) return alert(STORAGE_BLOCKED);
     window.scrollTo({ top: 0, behavior: "instant" });
     router.replace("/read/", { transitionTypes: ["nav-forward"] });
   }

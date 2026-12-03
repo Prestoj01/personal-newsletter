@@ -23,6 +23,10 @@ const PREFS_KEY = "personal-press:prefs";
 const EDITIONS_KEY = "personal-press:editions";
 const MAX_EDITIONS = 12;
 
+/** Shown when the browser won't let us save the reader's paper. */
+export const STORAGE_BLOCKED =
+  "This browser isn't letting Extra Extra save your paper. Its storage may be full or turned off for this site. Free up space or allow site data, then try again.";
+
 function read<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key);
@@ -38,27 +42,40 @@ export function loadPrefs(): Prefs | null {
   return p;
 }
 
-export function savePrefs(prefs: Prefs) {
-  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+/** Writes a value; false if the browser refused (storage full, disabled, or blocked). */
+function write(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the reader's paper. Returns false if this browser wouldn't store it. */
+export function savePrefs(prefs: Prefs): boolean {
+  return write(PREFS_KEY, prefs);
 }
 
 export function loadEditions(): StoredEdition[] {
-  return read<StoredEdition[]>(EDITIONS_KEY) ?? [];
+  const all = read<unknown>(EDITIONS_KEY);
+  // Ignore a corrupt archive (or anything that isn't an edition) instead of crashing the reader.
+  return Array.isArray(all) ? all.filter((e): e is StoredEdition => !!e && typeof e.key === "string" && Array.isArray(e.sections)) : [];
 }
 
 export function saveEdition(edition: StoredEdition): StoredEdition[] {
   const rest = loadEditions().filter((e) => e.key !== edition.key);
   const all = [edition, ...rest].slice(0, MAX_EDITIONS);
-  try {
-    localStorage.setItem(EDITIONS_KEY, JSON.stringify(all));
-  } catch {
-    // Storage full: keep only the newest edition.
-    localStorage.setItem(EDITIONS_KEY, JSON.stringify([edition]));
-  }
+  // Storage full: keep only the newest edition. If even that fails, the edition is still shown, just not archived.
+  if (!write(EDITIONS_KEY, all)) write(EDITIONS_KEY, [edition]);
   return all;
 }
 
 export function clearAll() {
-  localStorage.removeItem(PREFS_KEY);
-  localStorage.removeItem(EDITIONS_KEY);
+  try {
+    localStorage.removeItem(PREFS_KEY);
+    localStorage.removeItem(EDITIONS_KEY);
+  } catch {
+    /* storage unavailable: nothing to clear */
+  }
 }

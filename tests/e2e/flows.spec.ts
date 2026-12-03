@@ -177,3 +177,22 @@ test("the app is installable: manifest and service worker are served", async ({ 
   expect(sw.ok()).toBe(true);
   expect(await sw.text()).toContain('const BASE = ""');
 });
+
+test("explains the problem when the browser won't save the paper", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.goto("/");
+  await chip(page, "NFL").click();
+  let message = "";
+  page.once("dialog", (d) => {
+    message = d.message();
+    void d.dismiss();
+  });
+  await page.getByRole("button", { name: /Print my edition/ }).first().click();
+  await expect.poll(() => message).toContain("isn't letting Extra Extra save your paper");
+  await expect(page.getByRole("status").filter({ hasText: "Printing your edition" })).not.toBeAttached();
+  await expect(page).not.toHaveURL(/\/read\//);
+});

@@ -6,7 +6,7 @@ import { MAX_TOPICS } from "@/lib/config";
 import { ADD_TOPIC_EVENT } from "@/lib/events";
 import { toDateKey, type Frequency } from "@/lib/frequency";
 import { parseShare } from "@/lib/share";
-import { loadPrefs, savePrefs } from "@/lib/storage";
+import { STORAGE_BLOCKED, loadPrefs, savePrefs } from "@/lib/storage";
 import { FrequencyPicker } from "./FrequencyPicker";
 import { PressOverlay } from "./PressOverlay";
 import { ShareButton } from "./ShareButton";
@@ -96,7 +96,10 @@ export function NewsletterBuilder() {
     const unchanged =
       prev && prev.frequency === frequency && prev.topics.length === topics.length && prev.topics.every((t, i) => t === topics[i]);
     // Changing anything starts a fresh schedule (and a new edition) today.
-    savePrefs({ topics, frequency, startedAt: unchanged ? prev.startedAt : toDateKey(new Date()) });
+    if (!savePrefs({ topics, frequency, startedAt: unchanged ? prev.startedAt : toDateKey(new Date()) })) {
+      alert(STORAGE_BLOCKED);
+      return;
+    }
     router.prefetch("/read/");
     setPrinting(true);
   }
