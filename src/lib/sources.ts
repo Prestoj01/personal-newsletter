@@ -10,13 +10,22 @@ export interface EditionSources {
 
 const cache = new Map<string, Promise<unknown>>();
 
+/** Give up on a stalled headline download instead of showing the loading skeleton forever. */
+export const FETCH_TIMEOUT_MS = 15_000;
+
 export function getJson<T>(path: string): Promise<T> {
   let p = cache.get(path) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(`${BASE_PATH}/data/${path}`).then((r) => {
-      if (!r.ok) throw new Error(`Couldn't load headlines (HTTP ${r.status}).`);
-      return r.json() as Promise<T>;
-    });
+    p = fetch(`${BASE_PATH}/data/${path}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then(
+      (r) => {
+        if (!r.ok) throw new Error(`Couldn't load headlines (HTTP ${r.status}).`);
+        return r.json() as Promise<T>;
+      },
+      (e: Error) => {
+        if (e.name === "TimeoutError") throw new Error("The headlines are taking too long to arrive. Check your connection and try again.");
+        throw e;
+      },
+    );
     p.catch(() => cache.delete(path));
     cache.set(path, p);
   }
