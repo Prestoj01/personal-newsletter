@@ -72,6 +72,7 @@ Browsers can't call Google News directly because it doesn't allow cross-origin r
 - **Failure handling.**
   - If a feed fails during a refresh, the workflow reuses the copy that's currently live.
   - If too many feeds fail, the workflow refuses to publish.
+  - Every failed feed is listed in the workflow run's job summary, with whether the live copy was reused.
   - GitHub pauses scheduled workflows after 60 days of repo inactivity, so the workflow makes an empty commit when needed to keep the schedule running.
   - In the browser, stalled downloads time out, every failed load has a **Try again** button, and the app keeps working (without saving) if the browser blocks or fills up its storage.
 
@@ -112,13 +113,13 @@ Run `npm run fetch-news` any time to refresh the local headlines.
 ## Tests
 
 ```bash
-npm test                                  # 40 unit tests (Vitest)
+npm test                                  # 46 unit tests (Vitest)
 npm run fixtures && npm run build         # build against deterministic sample headlines
-npm run test:e2e                          # 44 browser tests (Playwright, desktop + phone)
+npm run test:e2e                          # 54 browser tests (Playwright, desktop + phone)
 ```
 
-- **Unit tests** cover the logic that's easy to get subtly wrong: edition numbering (including month-end clamping), look-back cutoffs and cross-topic de-duplication, free-text matching priority, share-link encoding, topic aliases, the clippings store, the ticker mix, and weather codes, units and coordinate rounding.
-- **Browser tests** run the real flows on desktop and phone sizes: building and printing a paper, the kinetic headline, sample and shared papers, clipping to the scrapbook, the ticker, the night edition, print output, weather (with a mocked location and forecast), reading offline, and reduced motion. An [axe](https://github.com/dequelabs/axe-core) scan of every page, in both day and night editions, fails on any serious WCAG A/AA violation.
+- **Unit tests** cover the logic that's easy to get subtly wrong: edition numbering (including month-end clamping), look-back cutoffs and cross-topic de-duplication, free-text matching priority, share-link encoding, topic aliases, the clippings store, the ticker mix, weather codes, units, coordinate rounding and per-place caching, and the calendar reminder's iCalendar escaping and line folding.
+- **Browser tests** run the real flows on desktop and phone sizes: building and printing a paper, the kinetic headline, sample and shared papers, clipping to the scrapbook, the ticker, the night edition, print output, weather (with a mocked location and forecast, and a blocked location), the calendar reminder download, the topic limit, reading offline, failed-download retries, and reduced motion. An [axe](https://github.com/dequelabs/axe-core) scan of every page, in both day and night editions, fails on any serious WCAG A/AA violation.
 - **CI** runs lint, typecheck, unit tests and browser tests on every push and pull request. The deploy happens only if they pass. Scheduled headline refreshes skip the tests, because the code hasn't changed.
 
 `npm run fixtures` overwrites `public/data` with sample headlines. Run `npm run fetch-news` afterward to get real headlines back.
