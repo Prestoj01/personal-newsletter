@@ -10,6 +10,8 @@ export interface Weather {
   isDay: boolean;
   unit: "F" | "C";
   fetchedAt: number;
+  /** Where this forecast is for, so a cached one is never shown for a different place. */
+  place?: Place;
 }
 
 export interface Place {
@@ -97,7 +99,8 @@ export function locate(): Promise<Place> {
 export async function getWeather(place: Place, unit: "F" | "C"): Promise<Weather> {
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as Weather | null;
-    if (cached && cached.unit === unit && Date.now() - cached.fetchedAt < CACHE_MS) return cached;
+    const samePlace = cached?.place?.lat === place.lat && cached?.place?.lon === place.lon;
+    if (cached && samePlace && cached.unit === unit && Date.now() - cached.fetchedAt < CACHE_MS) return cached;
   } catch {
     /* ignore a corrupt cache */
   }
@@ -112,6 +115,7 @@ export async function getWeather(place: Place, unit: "F" | "C"): Promise<Weather
     isDay: d?.current?.is_day === 1,
     unit,
     fetchedAt: Date.now(),
+    place: { lat: place.lat, lon: place.lon },
   };
   // Never print "NaN°" in the ear: an unexpected response is treated as a failed one.
   if (![w.temp, w.high, w.low, w.code].every(Number.isFinite)) throw new Error("Unexpected weather response");

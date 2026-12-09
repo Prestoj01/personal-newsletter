@@ -45,5 +45,17 @@ describe("weather", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: true, reason: "nope" }))));
       await expect(getWeather(place, "C")).rejects.toThrow(/Unexpected/);
     });
+
+    it("reuses a recent forecast for the same place, but not for a new one", async () => {
+      const reply = (temp: number) =>
+        new Response(JSON.stringify({ current: { temperature_2m: temp, weather_code: 0, is_day: 1 }, daily: { temperature_2m_max: [temp], temperature_2m_min: [temp] } }));
+      const fetchMock = vi.fn().mockResolvedValueOnce(reply(50)).mockResolvedValueOnce(reply(80));
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(getWeather(place, "F")).resolves.toMatchObject({ temp: 50 });
+      await expect(getWeather(place, "F")).resolves.toMatchObject({ temp: 50 }); // cached
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await expect(getWeather({ lat: 25.76, lon: -80.19 }, "F")).resolves.toMatchObject({ temp: 80 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
   });
 });
