@@ -297,3 +297,21 @@ test("the weather ear says when location access is blocked", async ({ browser })
   await expect(mainEdition(page).getByRole("button", { name: /retry/ })).toBeVisible();
   await ctx.close();
 });
+
+test("the install button goes away quietly if the browser withdraws the prompt", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.locator("[data-fly-target] article").first()).toBeVisible(); // hydrated, so the listener is attached
+  await page.evaluate(() => {
+    const offer = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+      prompt: () => Promise.reject(new DOMException("already shown", "InvalidStateError")),
+      userChoice: new Promise(() => {}),
+    });
+    window.dispatchEvent(offer);
+  });
+  const install = page.getByRole("button", { name: /Install the app/ });
+  await install.click();
+  await expect(install).not.toBeAttached();
+  expect(errors).toEqual([]);
+});

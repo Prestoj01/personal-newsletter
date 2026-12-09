@@ -62,9 +62,14 @@ export function InstallButton({ className = "" }: { className?: string }) {
       type="button"
       className={className}
       onClick={async () => {
-        await prompt.prompt();
-        await prompt.userChoice;
-        setPrompt(null);
+        try {
+          await prompt.prompt();
+          await prompt.userChoice;
+        } catch {
+          // The browser withdrew the offer (an install prompt can only be shown once).
+        } finally {
+          setPrompt(null);
+        }
       }}
     >
       Install the app ↓
