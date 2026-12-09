@@ -9,7 +9,7 @@
  *   PREVIOUS_DATA_URL=https://<site>/data npm run fetch-news   # reuse old data for any feed that fails
  */
 import { XMLParser } from "fast-xml-parser";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { interleaveSections } from "../src/lib/ticker";
 import { ALL_TOPICS, queryFor, topicSlug } from "../src/lib/topics";
@@ -118,12 +118,40 @@ async function pool<T>(items: T[], fn: (item: T) => Promise<void>) {
   );
 }
 
+/** Feeds that failed this run, for the log and the GitHub Actions job summary. */
+interface FeedFailure {
+  feed: string;
+  error: string;
+  reused: boolean;
+}
+
+/** Adds a short Markdown report to the Actions job page. Never stops a publish if it can't be written. */
+async function writeJobSummary(fetched: number, total: number, failures: FeedFailure[]) {
+  const file = process.env.GITHUB_STEP_SUMMARY;
+  if (!file) return;
+  const lines = [`### Headline refresh`, "", `Fetched ${fetched}/${total} topic feeds.`];
+  if (failures.length > 0) {
+    lines.push("", "| Feed | Error | Fallback |", "| --- | --- | --- |");
+    for (const f of failures.slice(0, 50)) {
+      const cell = (v: string) => v.replace(/\|/g, "\\|").replace(/\s+/g, " ");
+      lines.push(`| ${cell(f.feed)} | ${cell(f.error)} | ${f.reused ? "reused live copy" : "none"} |`);
+    }
+    if (failures.length > 50) lines.push("", `…and ${failures.length - 50} more.`);
+  }
+  try {
+    await appendFile(file, lines.join("\n") + "\n");
+  } catch (err) {
+    console.warn(`Couldn't write the job summary: ${(err as Error).message}`);
+  }
+}
+
 async function main() {
   const generatedAt = new Date().toISOString();
   const files = new Map<string, TopicFile>();
   const jobs = ALL_TOPICS.flatMap((t) => WINDOWS.map((w) => ({ label: t.label, slug: topicSlug(t.label), window: w as Window })));
   let failed = 0;
   let reused = 0;
+  const failures: FeedFailure[] = [];
 
   await pool(jobs, async (job) => {
     const file = files.get(job.slug) ?? { generatedAt, lists: {} };
@@ -139,19 +167,30 @@ async function main() {
       } else {
         console.warn(`  ✗ ${job.label} (${job.window}d): ${(err as Error).message}`);
       }
+      failures.push({ feed: `${job.label} (${job.window}d)`, error: (err as Error).message, reused: !!old });
     }
   });
 
   const sections: PackedArticle[] = [];
   await pool(SECTION_FEEDS, async (url) => {
-    sections.push(...(await fetchFeed(url, 100).catch(() => [])));
+    const items = await fetchFeed(url, 100).catch((err: Error) => {
+      console.warn(`  ✗ section feed ${url}: ${err.message}`);
+      failures.push({ feed: `section feed ${url}`, error: err.message, reused: false });
+      return [];
+    });
+    sections.push(...items);
   });
   // Ticker: interleave a few lighter sections instead of the politics-heavy front page.
   // A section that fails (e.g. rate-limited) keeps its stories from the live ticker instead of vanishing.
   const previousTicker = await loadPreviousTicker();
   const tickerSections = await Promise.all(
     TICKER_SECTIONS.map(async ([label, id]) => {
-      let items = (await fetchFeed(sectionUrl(id), 8).catch(() => [])).filter((a) => a[0].length <= 110);
+      let items = (
+        await fetchFeed(sectionUrl(id), 8).catch((err: Error) => {
+          failures.push({ feed: `ticker section ${label}`, error: err.message, reused: !!previousTicker });
+          return [];
+        })
+      ).filter((a) => a[0].length <= 110);
       if (items.length === 0 && previousTicker) {
         items = previousTicker.headlines.filter((_, i) => previousTicker.labels?.[i] === label);
         console.warn(`  ↺ ticker section ${label} failed; reusing ${items.length} live stories`);
@@ -162,6 +201,7 @@ async function main() {
   const ticker: TickerFile = { generatedAt, ...interleaveSections(tickerSections, 24) };
 
   console.log(`Fetched ${jobs.length - failed}/${jobs.length} topic feeds (${reused} reused from previous data).`);
+  await writeJobSummary(jobs.length - failed, jobs.length, failures);
   if (failed > jobs.length / 3) {
     console.error("Too many feeds failed — refusing to publish incomplete data.");
     process.exit(1);
