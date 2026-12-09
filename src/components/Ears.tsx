@@ -5,7 +5,10 @@ import { describeWeather, forgetPlace, getWeather, locate, savedPlace, unitFor, 
 
 const earClass = "flex min-h-28 w-36 shrink-0 flex-col items-center justify-center border-4 border-double border-ink px-2 py-1.5 text-center";
 
-type State = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; weather: Weather } | { kind: "error" };
+type State = { kind: "idle" } | { kind: "loading" } | { kind: "ready"; weather: Weather } | { kind: "error"; locationBlocked: boolean };
+
+/** GeolocationPositionError.PERMISSION_DENIED: the reader (or browser) said no to sharing a location. */
+const PERMISSION_DENIED = 1;
 
 /** Line-drawn weather icons in ink, like a newspaper's weather box (no emoji: it varies by platform). */
 function SkyIcon({ sky, className = "" }: { sky: Sky; className?: string }) {
@@ -64,8 +67,8 @@ export function WeatherEar() {
       const place = ask ? await locate() : savedPlace();
       if (!place) return setState({ kind: "idle" });
       setState({ kind: "ready", weather: await getWeather(place, unitFor(navigator.language)) });
-    } catch {
-      setState({ kind: "error" });
+    } catch (err) {
+      setState({ kind: "error", locationBlocked: (err as GeolocationPositionError | null)?.code === PERMISSION_DENIED });
     }
   }
 
@@ -100,16 +103,24 @@ export function WeatherEar() {
     <div className={`${earClass} print:hidden`}>
       <p className="kicker text-[9px] text-muted">Weather</p>
       {state.kind === "loading" ? (
-        <p className="kicker py-2 text-[10px] motion-safe:animate-pulse">Checking the sky…</p>
+        <p role="status" className="kicker py-2 text-[10px] motion-safe:animate-pulse">
+          Checking the sky…
+        </p>
       ) : (
         <button
           type="button"
           onClick={() => load(true)}
+          aria-describedby={state.kind === "error" ? "weather-error" : undefined}
           title="Uses your location once to fetch the forecast from Open-Meteo. Nothing leaves your browser otherwise."
           className="kicker py-1 text-[10px] font-semibold text-accent hover:underline"
         >
           {state.kind === "error" ? "Couldn't get it · retry" : "Add your weather"}
         </button>
+      )}
+      {state.kind === "error" && (
+        <p id="weather-error" role="alert" className="text-[9px] leading-tight text-muted">
+          {state.locationBlocked ? "Location is blocked for this site. Allow it in your browser, then retry." : "The forecast didn't load."}
+        </p>
       )}
     </div>
   );

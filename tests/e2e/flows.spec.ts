@@ -283,3 +283,17 @@ test("the topic picker explains the limit once it's reached", async ({ page }) =
   await chips.first().click(); // removing one lifts the limit
   await expect(limit).not.toBeVisible();
 });
+
+test("the weather ear says when location access is blocked", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "en-US" });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_ok, fail) => fail?.({ code: 1, message: "denied" } as GeolocationPositionError);
+  });
+  await seedPaper(page, ["NBA"]);
+  await page.goto("/read/");
+  await mainEdition(page).getByRole("button", { name: /Add your weather/ }).click();
+  await expect(mainEdition(page).getByRole("alert").filter({ hasText: "Location is blocked" })).toBeVisible();
+  await expect(mainEdition(page).getByRole("button", { name: /retry/ })).toBeVisible();
+  await ctx.close();
+});
