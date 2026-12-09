@@ -270,3 +270,16 @@ test("picking new topics clears an old preview error while they load", async ({ 
   await expect(alert).not.toBeAttached({ timeout: 1000 });
   await expect(preview.locator("article").first()).toBeVisible();
 });
+
+test("the topic picker explains the limit once it's reached", async ({ page }) => {
+  await page.goto("/");
+  const builder = page.locator("#builder");
+  const limit = builder.getByRole("status").filter({ hasText: "the most one paper holds" });
+  await expect(builder.getByRole("combobox", { name: "Your own topic" })).toBeVisible();
+  const chips = builder.locator("button[aria-pressed]");
+  for (let i = 0; i < 12; i++) await chips.nth(i).click();
+  await expect(limit).toBeVisible();
+  await expect(builder.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
+  await chips.first().click(); // removing one lifts the limit
+  await expect(limit).not.toBeVisible();
+});

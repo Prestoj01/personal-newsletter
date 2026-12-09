@@ -69,6 +69,7 @@ export function TopicPicker({ selected, onChange }: Props) {
             value={custom}
             onChange={(e) => setCustom(e.target.value)}
             maxLength={60}
+            aria-label="Your own topic"
             list="topic-suggestions"
             placeholder="e.g. Taylor Swift, Lakers, sourdough"
             className={inputClass}
@@ -103,6 +104,10 @@ export function TopicPicker({ selected, onChange }: Props) {
             ))}
           </div>
         )}
+        {/* Disabled chips alone don't say why; this explains the limit (and is read out when it's reached). */}
+        <p role="status" className="mt-3 text-xs font-semibold text-accent empty:hidden">
+          {atLimit ? `That's ${MAX_TOPICS} topics, the most one paper holds. Remove one to add another.` : ""}
+        </p>
         <p className="mt-3 text-xs text-muted">
           Start typing for 100+ suggestions (teams, companies, people, hobbies). Anything else is matched against thousands of fresh headlines, so very niche topics may be quiet some days.
         </p>
