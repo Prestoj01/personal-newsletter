@@ -88,15 +88,25 @@ async function loadPreviousTicker(): Promise<TickerFile | null> {
   }
 }
 
-async function loadPrevious(slug: string): Promise<TopicFile | null> {
+/** Live copies already requested, so a topic whose 1-, 7- and 30-day feeds all fail downloads its old file once. */
+const previousFiles = new Map<string, Promise<TopicFile | null>>();
+
+function loadPrevious(slug: string): Promise<TopicFile | null> {
   const base = process.env.PREVIOUS_DATA_URL;
-  if (!base) return null;
-  try {
-    const res = await fetch(`${base.replace(/\/$/, "")}/topics/${slug}.json`, { signal: AbortSignal.timeout(10000) });
-    return res.ok ? ((await res.json()) as TopicFile) : null;
-  } catch {
-    return null;
+  if (!base) return Promise.resolve(null);
+  let file = previousFiles.get(slug);
+  if (!file) {
+    file = (async () => {
+      try {
+        const res = await fetch(`${base.replace(/\/$/, "")}/topics/${slug}.json`, { signal: AbortSignal.timeout(10000) });
+        return res.ok ? ((await res.json()) as TopicFile) : null;
+      } catch {
+        return null;
+      }
+    })();
+    previousFiles.set(slug, file);
   }
+  return file;
 }
 
 async function pool<T>(items: T[], fn: (item: T) => Promise<void>) {
