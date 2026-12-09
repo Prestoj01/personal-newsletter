@@ -252,3 +252,21 @@ test("the calendar reminder downloads as a valid .ics file", async ({ page }) =>
   expect(ics).toContain("RRULE:FREQ=WEEKLY;INTERVAL=2");
   for (const line of ics.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
 });
+
+test("picking new topics clears an old preview error while they load", async ({ page }) => {
+  let fail = true;
+  await page.route("**/data/topics/*.json", async (route) => {
+    if (fail) return route.fulfill({ status: 503, body: "" });
+    await new Promise((r) => setTimeout(r, 1500)); // keep the new topic loading for a moment
+    return route.fallback();
+  });
+  await page.goto("/");
+  const preview = page.locator("[data-fly-target]");
+  const alert = preview.getByRole("alert").filter({ hasText: "Couldn't load headlines" });
+  await expect(alert).toBeVisible();
+
+  fail = false;
+  await chip(page, "NFL").click();
+  await expect(alert).not.toBeAttached({ timeout: 1000 });
+  await expect(preview.locator("article").first()).toBeVisible();
+});
