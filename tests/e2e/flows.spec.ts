@@ -238,3 +238,17 @@ test("the live preview can retry after headlines fail to load", async ({ page })
   await expect(alert).not.toBeAttached();
   await expect(preview.locator("article").first()).toBeVisible();
 });
+
+test("the calendar reminder downloads as a valid .ics file", async ({ page }) => {
+  await seedPaper(page, ["NFL"], "biweekly");
+  await page.goto("/read/");
+  await expect(mainEdition(page).getByText("No. 1")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Add reminders to my calendar" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("extra-extra-reminder.ics");
+  const ics = (await (await file.createReadStream()).toArray()).map(String).join("");
+  expect(ics).toMatch(/^BEGIN:VCALENDAR\r\n/);
+  expect(ics).toContain("RRULE:FREQ=WEEKLY;INTERVAL=2");
+  for (const line of ics.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+});
